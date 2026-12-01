@@ -45,9 +45,9 @@ class SettingsRepository(private val context: Context) {
                 monitoredPackages = prefs[KEY_MONITORED_PACKAGES] ?: DEFAULT_MONITORED_PACKAGES,
                 pauseDurationSeconds = (prefs[KEY_PAUSE_DURATION_SECONDS]
                     ?: DEFAULT_PAUSE_DURATION_SECONDS)
-                    .coerceIn(MIN_PAUSE_DURATION_SECONDS, MAX_PAUSE_DURATION_SECONDS),
+                    .coerceIn(ABSOLUTE_MIN_PAUSE_SECONDS, ABSOLUTE_MAX_PAUSE_SECONDS),
                 cooldownMinutes = (prefs[KEY_COOLDOWN_MINUTES] ?: DEFAULT_COOLDOWN_MINUTES)
-                    .coerceIn(MIN_COOLDOWN_MINUTES, MAX_COOLDOWN_MINUTES),
+                    .coerceIn(ABSOLUTE_MIN_COOLDOWN_MINUTES, ABSOLUTE_MAX_COOLDOWN_MINUTES),
             )
         }
 
@@ -81,16 +81,16 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setPauseDurationSeconds(seconds: Int) {
-        val clamped = seconds.coerceIn(MIN_PAUSE_DURATION_SECONDS, MAX_PAUSE_DURATION_SECONDS)
+        val sanitized = seconds.coerceIn(ABSOLUTE_MIN_PAUSE_SECONDS, ABSOLUTE_MAX_PAUSE_SECONDS)
         dataStore.edit { prefs ->
-            prefs[KEY_PAUSE_DURATION_SECONDS] = clamped
+            prefs[KEY_PAUSE_DURATION_SECONDS] = sanitized
         }
     }
 
     suspend fun setCooldownMinutes(minutes: Int) {
-        val clamped = minutes.coerceIn(MIN_COOLDOWN_MINUTES, MAX_COOLDOWN_MINUTES)
+        val sanitized = minutes.coerceIn(ABSOLUTE_MIN_COOLDOWN_MINUTES, ABSOLUTE_MAX_COOLDOWN_MINUTES)
         dataStore.edit { prefs ->
-            prefs[KEY_COOLDOWN_MINUTES] = clamped
+            prefs[KEY_COOLDOWN_MINUTES] = sanitized
         }
     }
 
@@ -109,6 +109,12 @@ class SettingsRepository(private val context: Context) {
         const val DEFAULT_COOLDOWN_MINUTES = 10
         const val MIN_COOLDOWN_MINUTES = 1
         const val MAX_COOLDOWN_MINUTES = 60
+
+        const val ABSOLUTE_MIN_PAUSE_SECONDS = 1
+        const val ABSOLUTE_MAX_PAUSE_SECONDS = 3_600
+
+        const val ABSOLUTE_MIN_COOLDOWN_MINUTES = 0
+        const val ABSOLUTE_MAX_COOLDOWN_MINUTES = 1_440
 
         private val KEY_MONITORED_PACKAGES = stringSetPreferencesKey("monitored_packages")
         private val KEY_PAUSE_DURATION_SECONDS = intPreferencesKey("pause_duration_seconds")

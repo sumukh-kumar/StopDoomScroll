@@ -8,11 +8,19 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,7 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -45,8 +53,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,17 +66,17 @@ import com.stopdoomscroll.app.R
 import com.stopdoomscroll.app.data.CooldownManager
 import com.stopdoomscroll.app.data.SettingsRepository
 import com.stopdoomscroll.app.data.UserSettings
-import com.stopdoomscroll.app.ui.theme.CalmBackground
-import com.stopdoomscroll.app.ui.theme.CalmOnPrimary
-import com.stopdoomscroll.app.ui.theme.CalmOutline
-import com.stopdoomscroll.app.ui.theme.CalmPrimary
-import com.stopdoomscroll.app.ui.theme.CalmSecondary
-import com.stopdoomscroll.app.ui.theme.CalmTextPrimary
-import com.stopdoomscroll.app.ui.theme.CalmTextSecondary
+import com.stopdoomscroll.app.ui.theme.AccentWhite
+import com.stopdoomscroll.app.ui.theme.BorderSubtle
+import com.stopdoomscroll.app.ui.theme.InkMuted
+import com.stopdoomscroll.app.ui.theme.InkPrimary
+import com.stopdoomscroll.app.ui.theme.InkSecondary
+import com.stopdoomscroll.app.ui.theme.OledBlack
 import com.stopdoomscroll.app.ui.theme.StopDoomscrollTheme
 import com.stopdoomscroll.app.util.PermissionUtils
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.PI
-import kotlin.math.ceil
 import kotlin.math.sin
 
 class PauseOverlayActivity : ComponentActivity() {
@@ -124,7 +134,7 @@ class PauseOverlayActivity : ComponentActivity() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(CalmBackground)
+                            .background(OledBlack)
                     )
                 }
             }
@@ -169,10 +179,12 @@ class PauseOverlayActivity : ComponentActivity() {
 
     private fun continueToTargetApp(packageName: String, cooldownDurationMs: Long) {
         closedExplicitly = true
-        CooldownManager.setCooldown(
-            packageName = packageName,
-            cooldownDurationMs = cooldownDurationMs,
-        )
+        if (cooldownDurationMs > 0L) {
+            CooldownManager.setCooldown(
+                packageName = packageName,
+                cooldownDurationMs = cooldownDurationMs,
+            )
+        }
         CooldownManager.markOverlayClosed(
             packageName = packageName,
             dismissedToHome = false,
@@ -195,6 +207,12 @@ class PauseOverlayActivity : ComponentActivity() {
     }
 }
 
+private enum class BreathStage {
+    INHALE,
+    EXHALE,
+    READY,
+}
+
 @Composable
 private fun PauseOverlayScreen(
     appName: String,
@@ -204,196 +222,182 @@ private fun PauseOverlayScreen(
     onCloseApp: () -> Unit,
     onContinueToApp: () -> Unit,
 ) {
-    val progressAnim = remember(sessionKey) { Animatable(0f) }
-    var isCountdownFinished by remember(sessionKey) { mutableStateOf(false) }
+    val breathLevel = remember(sessionKey) { Animatable(0f) }
+    val remainingFraction = remember(sessionKey) { Animatable(1f) }
+    var stage by remember(sessionKey) { mutableStateOf(BreathStage.INHALE) }
 
-    // Block back-button dismissal throughout the countdown; once finished, back returns Home.
+    val isFinished = stage == BreathStage.READY
+
+    // Block back dismissal during the breath; once complete, Back safely closes to Home.
     BackHandler(enabled = true) {
-        if (isCountdownFinished) {
+        if (isFinished) {
             onCloseApp()
         }
     }
 
     LaunchedEffect(sessionKey, pauseDurationSeconds) {
-        isCountdownFinished = false
-        progressAnim.snapTo(0f)
-        progressAnim.animateTo(
+        stage = BreathStage.INHALE
+        breathLevel.snapTo(0f)
+        remainingFraction.snapTo(1f)
+
+        val totalMs = (pauseDurationSeconds * 1_000L).coerceAtLeast(1_000L)
+        val inhaleMs = (totalMs * 0.48f).toInt().coerceAtLeast(350)
+        val holdMs = (totalMs * 0.10f).toLong()
+        val exhaleMs = (totalMs - inhaleMs - holdMs).toInt().coerceAtLeast(350)
+
+        // Subtle top-right depleting ring runs linearly across the entire breath duration
+        val ringJob = launch {
+            remainingFraction.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = totalMs.toInt(),
+                    easing = LinearEasing,
+                ),
+            )
+        }
+
+        // Smooth inhale rise
+        breathLevel.animateTo(
             targetValue = 1f,
             animationSpec = tween(
-                durationMillis = pauseDurationSeconds * 1_000,
-                easing = LinearEasing,
+                durationMillis = inhaleMs,
+                easing = CubicBezierEasing(0.32f, 0f, 0.22f, 1f),
             ),
         )
-        isCountdownFinished = true
-    }
 
-    val progress = progressAnim.value
-    val remainingSeconds = ceil((1f - progress) * pauseDurationSeconds).toInt().coerceAtLeast(0)
-    val breathPhase = sin(progress * PI).toFloat().coerceIn(0f, 1f)
+        // Brief calm pause at full breath
+        delay(holdMs)
 
-    val breathingPrompt = when {
-        isCountdownFinished -> stringResource(R.string.pause_prompt_ready)
-        progress < 0.45f -> stringResource(R.string.pause_prompt_inhale)
-        progress < 0.60f -> stringResource(R.string.pause_prompt_hold)
-        else -> stringResource(R.string.pause_prompt_exhale)
-    }
-
-    val backgroundBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color(0xFF070B14),
-            Color(0xFF0D1528),
-            Color(0xFF0A1020),
+        // Smooth exhale recession
+        stage = BreathStage.EXHALE
+        breathLevel.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(
+                durationMillis = exhaleMs,
+                easing = CubicBezierEasing(0.42f, 0f, 0.28f, 1f),
+            ),
         )
+
+        ringJob.join()
+        stage = BreathStage.READY
+    }
+
+    // Subtle organic wave drift so the horizon feels fluid rather than mechanical
+    val infiniteTransition = rememberInfiniteTransition(label = "wave_drift")
+    val wavePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 6_500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "wave_phase",
     )
+
+    val currentBreath = breathLevel.value
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundBrush)
-            .safeDrawingPadding()
-            .padding(horizontal = 28.dp, vertical = 32.dp),
+            .background(OledBlack),
     ) {
-        Column(
+        // Full-bleed one-sec style monochrome rising/receding breath wave
+        BreathWaveCanvas(
+            breathLevel = currentBreath,
+            wavePhase = wavePhase,
             modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+        )
+
+        // Foreground minimal typography & actions
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(horizontal = 28.dp, vertical = 28.dp),
         ) {
-            // Top context header
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(top = 16.dp),
+            // Subtle top app indicator
+            Text(
+                text = appName.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = InkMuted,
+                letterSpacing = 2.4.sp,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 12.dp),
+            )
+
+            // Very small depleting loading circle in the top-right corner
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !isFinished,
+                exit = fadeOut(animationSpec = tween(260)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 9.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.pause_opening_prefix, appName),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = CalmPrimary.copy(alpha = 0.85f),
-                    letterSpacing = 0.8.sp,
+                DepletingRingIndicator(
+                    remainingFraction = remainingFraction.value,
+                    modifier = Modifier.size(18.dp),
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            // Center breathing prompt — gently floats upward with the breath
+            AnimatedContent(
+                targetState = stage,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(520)) togetherWith
+                        fadeOut(animationSpec = tween(360))
+                },
+                label = "breath_prompt",
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(bottom = 48.dp)
+                    .graphicsLayer {
+                        val liftPx = -28.dp.toPx() * currentBreath
+                        translationY = liftPx
+                        val scale = 0.96f + 0.06f * currentBreath
+                        scaleX = scale
+                        scaleY = scale
+                    },
+            ) { currentStage ->
+                val text = when (currentStage) {
+                    BreathStage.INHALE -> stringResource(R.string.pause_prompt_inhale)
+                    BreathStage.EXHALE -> stringResource(R.string.pause_prompt_exhale)
+                    BreathStage.READY -> stringResource(R.string.pause_prompt_ready, appName)
+                }
+
                 Text(
-                    text = breathingPrompt,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = CalmTextPrimary,
+                    text = text,
+                    fontSize = if (currentStage == BreathStage.READY) 24.sp else 28.sp,
+                    lineHeight = if (currentStage == BreathStage.READY) 32.sp else 36.sp,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = (-0.5).sp,
+                    color = InkPrimary.copy(
+                        alpha = if (currentStage == BreathStage.READY) 0.95f else 0.92f
+                    ),
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
 
-            // Center breathing orb & circular countdown ring
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(260.dp),
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val maxRadius = size.minDimension / 2f
-
-                    // Soft outer breathing aura
-                    val auraRadius = maxRadius * (0.62f + 0.34f * breathPhase)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                CalmPrimary.copy(alpha = 0.24f + 0.14f * breathPhase),
-                                CalmSecondary.copy(alpha = 0.10f),
-                                Color.Transparent,
-                            ),
-                            center = center,
-                            radius = auraRadius,
-                        ),
-                        radius = auraRadius,
-                        center = center,
-                    )
-
-                    // Inner breathing core
-                    val innerRadius = maxRadius * (0.38f + 0.20f * breathPhase)
-                    drawCircle(
-                        color = CalmPrimary.copy(alpha = 0.16f + 0.12f * breathPhase),
-                        radius = innerRadius,
-                        center = center,
-                    )
-
-                    // Circular progress track & active sweep arc
-                    val strokeWidth = 7.dp.toPx()
-                    val ringRadius = maxRadius * 0.78f
-                    val topLeft = Offset(center.x - ringRadius, center.y - ringRadius)
-                    val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
-
-                    drawArc(
-                        color = CalmOutline.copy(alpha = 0.65f),
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                    )
-
-                    drawArc(
-                        brush = Brush.sweepGradient(
-                            colors = listOf(CalmPrimary, CalmSecondary, CalmPrimary),
-                            center = center,
-                        ),
-                        startAngle = -90f,
-                        sweepAngle = 360f * progress,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (!isCountdownFinished) {
-                        Text(
-                            text = remainingSeconds.toString(),
-                            fontSize = 52.sp,
-                            fontWeight = FontWeight.Light,
-                            color = CalmTextPrimary,
-                        )
-                        Text(
-                            text = stringResource(R.string.pause_seconds_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = CalmTextSecondary,
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(R.string.pause_done_title),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = CalmPrimary,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.pause_done_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = CalmTextSecondary,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            }
-
-            // Bottom action area
+            // Bottom action buttons — stark white primary, quiet monochrome secondary
             Box(
                 modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(156.dp),
+                    .padding(bottom = 8.dp),
                 contentAlignment = Alignment.BottomCenter,
             ) {
-                if (!isCountdownFinished) {
-                    Text(
-                        text = stringResource(R.string.pause_wait_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = CalmTextSecondary.copy(alpha = 0.8f),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = 24.dp),
-                    )
-                }
-
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = isCountdownFinished,
-                    enter = fadeIn(animationSpec = tween(350)) + expandVertically(),
+                    visible = isFinished,
+                    enter = fadeIn(animationSpec = tween(420)) +
+                        slideInVertically(
+                            animationSpec = tween(420),
+                            initialOffsetY = { it / 4 },
+                        ),
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Button(
@@ -401,10 +405,14 @@ private fun PauseOverlayScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = CircleShape,
+                            elevation = ButtonDefaults.buttonElevation(
+                                defaultElevation = 0.dp,
+                                pressedElevation = 0.dp,
+                            ),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = CalmPrimary,
-                                contentColor = CalmOnPrimary,
+                                containerColor = AccentWhite,
+                                contentColor = OledBlack,
                             ),
                         ) {
                             Text(
@@ -418,30 +426,168 @@ private fun PauseOverlayScreen(
                             onClick = onContinueToApp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, CalmOutline),
+                                .height(52.dp),
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, BorderSubtle),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = CalmTextPrimary,
+                                containerColor = Color.Transparent,
+                                contentColor = InkSecondary,
                             ),
                         ) {
                             Text(
                                 text = stringResource(R.string.pause_continue_to_app, appName),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1,
                             )
                         }
 
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        val cooldownText = if (cooldownMinutes > 0) {
+                            stringResource(R.string.pause_cooldown_note, cooldownMinutes)
+                        } else {
+                            stringResource(R.string.pause_cooldown_none_note)
+                        }
+
                         Text(
-                            text = stringResource(R.string.pause_cooldown_note, cooldownMinutes),
+                            text = cooldownText,
                             style = MaterialTheme.typography.labelMedium,
-                            color = CalmTextSecondary,
+                            color = InkMuted,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DepletingRingIndicator(
+    remainingFraction: Float,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = 1.75.dp.toPx()
+        val inset = strokeWidth / 2f
+        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+        val topLeft = Offset(inset, inset)
+
+        // Very subtle background ring
+        drawArc(
+            color = Color.White.copy(alpha = 0.12f),
+            startAngle = -90f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokeWidth),
+        )
+
+        // Draining foreground arc that slowly dies out to 0°
+        val sweep = (360f * remainingFraction).coerceIn(0f, 360f)
+        if (sweep > 0.5f) {
+            drawArc(
+                color = Color.White.copy(alpha = 0.55f),
+                startAngle = -90f,
+                sweepAngle = sweep,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BreathWaveCanvas(
+    breathLevel: Float,
+    wavePhase: Float,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        if (breathLevel <= 0.002f) return@Canvas
+
+        val w = size.width
+        val h = size.height
+
+        // Horizon rises smoothly from below the bottom edge to ~76% up the screen
+        val baseY = h * (1.03f - 0.80f * breathLevel)
+        val primaryAmp = 22.dp.toPx() * sin(breathLevel * PI).toFloat().coerceAtLeast(0.18f)
+        val secondaryAmp = 14.dp.toPx() * sin(breathLevel * PI).toFloat().coerceAtLeast(0.15f)
+        val stepPx = 10f
+
+        // Back wave layer — softer, slightly offset
+        val backPath = Path().apply {
+            moveTo(0f, h)
+            var x = 0f
+            while (x <= w + stepPx) {
+                val nx = x / w
+                val y = baseY - 12.dp.toPx() * breathLevel +
+                    sin(nx * 2.0 * PI + wavePhase * 0.85 + 1.4).toFloat() * secondaryAmp
+                lineTo(x, y)
+                x += stepPx
+            }
+            lineTo(w, h)
+            close()
+        }
+
+        drawPath(
+            path = backPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.09f * breathLevel),
+                    Color.White.copy(alpha = 0.03f * breathLevel),
+                    Color.Black,
+                ),
+                startY = (baseY - 40.dp.toPx()).coerceAtLeast(0f),
+                endY = h,
+            ),
+        )
+
+        // Front wave layer — cleaner silhouette with luminous monochrome crest
+        val frontPath = Path()
+        val crestPath = Path()
+        var first = true
+        var x = 0f
+        while (x <= w + stepPx) {
+            val nx = x / w
+            val wave1 = sin(nx * 2.0 * PI + wavePhase).toFloat() * primaryAmp
+            val wave2 = sin(nx * 3.4 * PI - wavePhase * 0.6).toFloat() * (primaryAmp * 0.32f)
+            val y = baseY + wave1 + wave2
+            if (first) {
+                frontPath.moveTo(0f, h)
+                frontPath.lineTo(x, y)
+                crestPath.moveTo(x, y)
+                first = false
+            } else {
+                frontPath.lineTo(x, y)
+                crestPath.lineTo(x, y)
+            }
+            x += stepPx
+        }
+        frontPath.lineTo(w, h)
+        frontPath.close()
+
+        drawPath(
+            path = frontPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.16f * breathLevel),
+                    Color(0xFF1A1A1A).copy(alpha = 0.45f * breathLevel),
+                    Color.Black,
+                ),
+                startY = (baseY - 24.dp.toPx()).coerceAtLeast(0f),
+                endY = h,
+            ),
+        )
+
+        // Crisp whisper-thin monochrome highlight along the wave crest
+        drawPath(
+            path = crestPath,
+            color = Color.White.copy(alpha = 0.28f * breathLevel),
+            style = Stroke(width = 1.25.dp.toPx()),
+        )
     }
 }

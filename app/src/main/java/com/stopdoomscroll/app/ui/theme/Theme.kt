@@ -9,78 +9,88 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val CalmBackground = Color(0xFF0A0F1C)
-val CalmSurface = Color(0xFF131B2E)
-val CalmSurfaceVariant = Color(0xFF1B2640)
-val CalmPrimary = Color(0xFF67D5C4)
-val CalmOnPrimary = Color(0xFF042622)
-val CalmSecondary = Color(0xFF8EA5F8)
-val CalmOnSecondary = Color(0xFF0E1B47)
-val CalmTextPrimary = Color(0xFFECF2FF)
-val CalmTextSecondary = Color(0xFF9AA8C7)
-val CalmOutline = Color(0xFF2B395B)
-val CalmSuccess = Color(0xFF5FD39E)
-val CalmWarning = Color(0xFFF5B971)
+val OledBlack = Color(0xFF000000)
+val SurfaceElevated = Color(0xFF0B0B0B)
+val SurfaceSubtle = Color(0xFF141414)
+val BorderHairline = Color(0xFF1E1E1E)
+val BorderSubtle = Color(0xFF2C2C2C)
+val InkPrimary = Color(0xFFF5F5F5)
+val InkSecondary = Color(0xFF8A8A8A)
+val InkMuted = Color(0xFF525252)
+val AccentWhite = Color(0xFFFFFFFF)
+val StatusActive = Color(0xFF4ADE80)
+val StatusInactive = Color(0xFFE5A93C)
 
-private val StopDoomscrollColorScheme = darkColorScheme(
-    primary = CalmPrimary,
-    onPrimary = CalmOnPrimary,
-    primaryContainer = Color(0xFF163C38),
-    onPrimaryContainer = Color(0xFFBDF5EC),
-    secondary = CalmSecondary,
-    onSecondary = CalmOnSecondary,
-    secondaryContainer = Color(0xFF1E2B57),
-    onSecondaryContainer = Color(0xFFD7E1FF),
-    background = CalmBackground,
-    onBackground = CalmTextPrimary,
-    surface = CalmSurface,
-    onSurface = CalmTextPrimary,
-    surfaceVariant = CalmSurfaceVariant,
-    onSurfaceVariant = CalmTextSecondary,
-    outline = CalmOutline,
+private val MonochromeOledScheme = darkColorScheme(
+    primary = AccentWhite,
+    onPrimary = OledBlack,
+    primaryContainer = SurfaceSubtle,
+    onPrimaryContainer = InkPrimary,
+    secondary = Color(0xFFD4D4D4),
+    onSecondary = OledBlack,
+    secondaryContainer = SurfaceSubtle,
+    onSecondaryContainer = InkPrimary,
+    background = OledBlack,
+    onBackground = InkPrimary,
+    surface = SurfaceElevated,
+    onSurface = InkPrimary,
+    surfaceVariant = SurfaceSubtle,
+    onSurfaceVariant = InkSecondary,
+    outline = BorderHairline,
+    outlineVariant = BorderSubtle,
 )
 
-private val StopDoomscrollTypography = Typography(
+private val MinimalTypography = Typography(
     headlineLarge = TextStyle(
         fontSize = 30.sp,
         lineHeight = 36.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.5).sp,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = (-0.8).sp,
     ),
     headlineMedium = TextStyle(
         fontSize = 24.sp,
         lineHeight = 30.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = (-0.5).sp,
     ),
     titleLarge = TextStyle(
         fontSize = 20.sp,
         lineHeight = 26.sp,
         fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.4).sp,
     ),
     titleMedium = TextStyle(
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
         fontWeight = FontWeight.Medium,
+        letterSpacing = (-0.2).sp,
     ),
     bodyLarge = TextStyle(
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
         fontWeight = FontWeight.Normal,
     ),
     bodyMedium = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         fontWeight = FontWeight.Normal,
     ),
     labelLarge = TextStyle(
         fontSize = 14.sp,
-        lineHeight = 20.sp,
+        lineHeight = 18.sp,
         fontWeight = FontWeight.Medium,
+        letterSpacing = (-0.1).sp,
     ),
     labelMedium = TextStyle(
         fontSize = 12.sp,
         lineHeight = 16.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    labelSmall = TextStyle(
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
         fontWeight = FontWeight.Medium,
+        letterSpacing = 0.8.sp,
     ),
 )
 
@@ -89,8 +99,8 @@ fun StopDoomscrollTheme(
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = StopDoomscrollColorScheme,
-        typography = StopDoomscrollTypography,
+        colorScheme = MonochromeOledScheme,
+        typography = MinimalTypography,
         content = content,
     )
 }

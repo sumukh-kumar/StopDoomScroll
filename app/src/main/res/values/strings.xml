@@ -1,52 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">StopDoomscroll</string>
-    <string name="main_subtitle">Mindful pause before distracting apps</string>
+    <string name="main_subtitle">Mindful friction</string>
 
     <string name="accessibility_service_label">StopDoomscroll App Monitor</string>
     <string name="accessibility_service_description">Detects when a selected app opens so StopDoomscroll can show a brief breathing pause before you continue. Window contents are never read or collected.</string>
 
-    <string name="main_permissions_header">Required Permissions</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_guide">Guide</string>
+
+    <string name="guide_title">Guide &amp; Setup</string>
+    <string name="guide_how_it_works_header">WHAT EACH SETTING DOES</string>
+    <string name="guide_breath_title">Breath duration</string>
+    <string name="guide_breath_desc">How long the breathing wave runs before the action buttons appear. Use the slider (3–15s) or tap the number pill to enter any custom length.</string>
+    <string name="guide_cooldown_title">Session cooldown</string>
+    <string name="guide_cooldown_desc">Grace period unlocked for that specific app after you tap Continue, so brief app switches don\'t re-trigger the pause. Tapping Close App grants no cooldown. Set to 0m to pause on every open.</string>
+    <string name="guide_apps_title">Monitored apps</string>
+    <string name="guide_apps_desc">Tap Search apps on the Home tab to browse and toggle any installed app. You can also tap + to manually add an app by its package ID.</string>
+    <string name="guide_accessibility_title">Accessibility service</string>
+    <string name="guide_accessibility_desc">Only checks which app package just opened. Screen contents, messages, and keystrokes are never read or stored.</string>
+    <string name="guide_overlay_title">Display over apps</string>
+    <string name="guide_overlay_desc">Required by Android so the full-screen breathing pause can appear immediately over the app you opened.</string>
+    <string name="guide_privacy_title">100% on-device</string>
+    <string name="guide_privacy_desc">No internet permission, no accounts, and no telemetry. Active cooldowns live only in memory and reset when you clear them or reboot.</string>
+
+    <string name="main_permissions_header">PERMISSIONS</string>
     <string name="perm_accessibility_title">Accessibility Service</string>
-    <string name="perm_accessibility_desc">Detects when monitored apps come to the foreground.</string>
-    <string name="perm_overlay_title">Display Over Other Apps</string>
-    <string name="perm_overlay_desc">Allows showing the breathing pause screen immediately when a monitored app opens.</string>
-    <string name="perm_status_active">Active</string>
-    <string name="perm_status_required">Action Needed</string>
-    <string name="perm_action_enable">Grant Permission</string>
-    <string name="perm_action_manage">Open Settings</string>
+    <string name="perm_accessibility_desc">Detects when selected apps open</string>
+    <string name="perm_overlay_title">Display Over Apps</string>
+    <string name="perm_overlay_desc">Shows the pause screen on top</string>
+    <string name="perm_status_active">On</string>
+    <string name="perm_status_required">Off</string>
 
-    <string name="main_timing_header">Pause &amp; Cooldown</string>
-    <string name="setting_pause_duration">Pause Duration</string>
-    <string name="setting_seconds_value">%1$d sec</string>
-    <string name="setting_session_cooldown">Session Cooldown</string>
-    <string name="setting_minutes_value">%1$d min</string>
+    <string name="main_timing_header">TIMING</string>
+    <string name="setting_pause_duration">Breath duration</string>
+    <string name="setting_seconds_value">%1$ds</string>
+    <string name="setting_session_cooldown">Cooldown</string>
+    <string name="setting_minutes_value">%1$dm</string>
     <string name="setting_reset_cooldowns">Reset active cooldowns</string>
+    <string name="setting_edit_value_cd">Edit custom value</string>
 
-    <string name="main_apps_header">Monitored Apps (%1$d)</string>
-    <string name="main_add_custom">+ Package</string>
-    <string name="main_add_package_cd">Add package manually</string>
-    <string name="main_search_placeholder">Search apps or package names</string>
+    <string name="dialog_breath_title">Breath duration</string>
+    <string name="dialog_breath_desc">Enter any duration in seconds (1–3600).</string>
+    <string name="dialog_breath_suffix">sec</string>
+    <string name="dialog_cooldown_title">Session cooldown</string>
+    <string name="dialog_cooldown_desc">Enter any cooldown in minutes (0–1440). Use 0 to trigger every time.</string>
+    <string name="dialog_cooldown_suffix">min</string>
+    <string name="dialog_save">Save</string>
+
+    <string name="home_active_count">%1$d active</string>
+    <string name="main_add_app_cd">Add app</string>
+    <string name="main_search_placeholder">Search apps…</string>
     <string name="main_clear_search_cd">Clear search</string>
-    <string name="main_no_matching_apps">No matching apps found.</string>
-    <string name="app_not_installed_tag">• Not installed</string>
-    <string name="app_cooldown_active">Cooldown active (%1$dm left)</string>
+    <string name="main_back_cd">Back</string>
+    <string name="main_no_active_apps">No apps selected. Tap Search apps above to pick apps.</string>
+    <string name="main_no_matching_apps">No matching apps</string>
+    <string name="search_all_apps_count">ALL APPS · %1$d</string>
+    <string name="search_results_count">RESULTS · %1$d</string>
+    <string name="app_not_installed_tag">Not installed</string>
+    <string name="app_cooldown_active">%1$dm left</string>
 
-    <string name="dialog_add_package_title">Add Package Name</string>
-    <string name="dialog_add_package_desc">Enter an Android application ID to intercept (for example, com.instagram.android).</string>
+    <string name="dialog_add_app_title">Add app</string>
+    <string name="dialog_add_app_desc">Enter an app\'s package ID (e.g. com.instagram.android) if it doesn\'t appear in search.</string>
     <string name="dialog_add_confirm">Add</string>
     <string name="dialog_cancel">Cancel</string>
 
-    <string name="pause_opening_prefix">OPENING %1$s</string>
-    <string name="pause_prompt_inhale">Take a slow breath in…</string>
-    <string name="pause_prompt_hold">Hold gently…</string>
-    <string name="pause_prompt_exhale">Breathe out slowly…</string>
-    <string name="pause_prompt_ready">Do you still want to open it?</string>
-    <string name="pause_seconds_label">seconds</string>
-    <string name="pause_done_title">Ready</string>
-    <string name="pause_done_subtitle">Choose intentionally</string>
-    <string name="pause_wait_hint">Take a moment before continuing</string>
+    <string name="pause_prompt_inhale">Take a deep breath</string>
+    <string name="pause_prompt_exhale">Breathe out</string>
+    <string name="pause_prompt_ready">Do you really want to open %1$s?</string>
     <string name="pause_close_app">Close App</string>
     <string name="pause_continue_to_app">Continue to %1$s</string>
-    <string name="pause_cooldown_note">Continuing pauses reminders for %1$d min</string>
+    <string name="pause_cooldown_note">Unlocks for %1$d min</string>
+    <string name="pause_cooldown_none_note">No cooldown · pauses every time</string>
 </resources>
