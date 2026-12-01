@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StopDoomscroll</string>
+    <string name="main_subtitle">Mindful pause before distracting apps</string>
+
+    <string name="accessibility_service_label">StopDoomscroll App Monitor</string>
+    <string name="accessibility_service_description">Detects when a selected app opens so StopDoomscroll can show a brief breathing pause before you continue. Window contents are never read or collected.</string>
+
+    <string name="main_permissions_header">Required Permissions</string>
+    <string name="perm_accessibility_title">Accessibility Service</string>
+    <string name="perm_accessibility_desc">Detects when monitored apps come to the foreground.</string>
+    <string name="perm_overlay_title">Display Over Other Apps</string>
+    <string name="perm_overlay_desc">Allows showing the breathing pause screen immediately when a monitored app opens.</string>
+    <string name="perm_status_active">Active</string>
+    <string name="perm_status_required">Action Needed</string>
+    <string name="perm_action_enable">Grant Permission</string>
+    <string name="perm_action_manage">Open Settings</string>
+
+    <string name="main_timing_header">Pause &amp; Cooldown</string>
+    <string name="setting_pause_duration">Pause Duration</string>
+    <string name="setting_seconds_value">%1$d sec</string>
+    <string name="setting_session_cooldown">Session Cooldown</string>
+    <string name="setting_minutes_value">%1$d min</string>
+    <string name="setting_reset_cooldowns">Reset active cooldowns</string>
+
+    <string name="main_apps_header">Monitored Apps (%1$d)</string>
+    <string name="main_add_custom">+ Package</string>
+    <string name="main_add_package_cd">Add package manually</string>
+    <string name="main_search_placeholder">Search apps or package names</string>
+    <string name="main_clear_search_cd">Clear search</string>
+    <string name="main_no_matching_apps">No matching apps found.</string>
+    <string name="app_not_installed_tag">• Not installed</string>
+    <string name="app_cooldown_active">Cooldown active (%1$dm left)</string>
+
+    <string name="dialog_add_package_title">Add Package Name</string>
+    <string name="dialog_add_package_desc">Enter an Android application ID to intercept (for example, com.instagram.android).</string>
+    <string name="dialog_add_confirm">Add</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <string name="pause_opening_prefix">OPENING %1$s</string>
+    <string name="pause_prompt_inhale">Take a slow breath in…</string>
+    <string name="pause_prompt_hold">Hold gently…</string>
+    <string name="pause_prompt_exhale">Breathe out slowly…</string>
+    <string name="pause_prompt_ready">Do you still want to open it?</string>
+    <string name="pause_seconds_label">seconds</string>
+    <string name="pause_done_title">Ready</string>
+    <string name="pause_done_subtitle">Choose intentionally</string>
+    <string name="pause_wait_hint">Take a moment before continuing</string>
+    <string name="pause_close_app">Close App</string>
+    <string name="pause_continue_to_app">Continue to %1$s</string>
+    <string name="pause_cooldown_note">Continuing pauses reminders for %1$d min</string>
+</resources>
