@@ -40,4 +40,30 @@ class CooldownManagerTest {
         assertFalse(CooldownManager.tryAcquireOverlayLaunch(pkg, nowMs = 5_400L))
         assertTrue(CooldownManager.tryAcquireOverlayLaunch(pkg, nowMs = 6_600L))
     }
+
+    @Test
+    fun recordForegroundAppIgnoresSameAppEventsUntilLeavingApp() {
+        val instagram = "com.instagram.android"
+        val launcher = "com.google.android.apps.nexuslauncher"
+
+        // Opening Instagram for the first time is a new app entry
+        assertTrue(CooldownManager.recordForegroundApp(instagram))
+
+        // Switching accounts or opening sheets inside Instagram stays in the same app
+        assertFalse(CooldownManager.recordForegroundApp(instagram))
+
+        // Leaving to launcher and coming back triggers a new app entry
+        assertTrue(CooldownManager.recordForegroundApp(launcher))
+        assertTrue(CooldownManager.recordForegroundApp(instagram))
+    }
+
+    @Test
+    fun closingToHomeResetsForegroundSessionSoReopenTriggersImmediately() {
+        val instagram = "com.instagram.android"
+
+        assertTrue(CooldownManager.recordForegroundApp(instagram))
+        CooldownManager.markOverlayClosed(instagram, dismissedToHome = true, nowMs = 1_000L)
+
+        assertTrue(CooldownManager.recordForegroundApp(instagram))
+    }
 }

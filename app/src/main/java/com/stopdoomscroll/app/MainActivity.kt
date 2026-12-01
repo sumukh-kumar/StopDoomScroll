@@ -7,6 +7,17 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -77,8 +88,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -106,6 +119,7 @@ import com.stopdoomscroll.app.ui.theme.SurfaceSubtle
 import com.stopdoomscroll.app.util.AppEntry
 import com.stopdoomscroll.app.util.InstalledAppsLoader
 import com.stopdoomscroll.app.util.PermissionUtils
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -199,33 +213,46 @@ private fun MainRootScreen(
         )
     }
 
-    val hasMissingPermission = !isAccessibilityEnabled || !isOverlayEnabled
+    val hasMissingRequiredPermission = !isAccessibilityEnabled
 
-    if (isSearchOpen) {
-        FullScreenAppSearch(
-            searchQuery = searchQuery,
-            onSearchQueryChange = { searchQuery = it },
-            apps = searchResults,
-            monitoredPackages = settings.monitoredPackages,
-            cooldowns = cooldowns,
-            isLoadingApps = isLoadingApps,
-            onToggleApp = { packageName, enabled ->
-                coroutineScope.launch {
-                    settingsRepository.setPackageEnabled(packageName, enabled)
-                }
-            },
-            onClose = {
-                searchQuery = ""
-                isSearchOpen = false
-            },
-        )
-    } else {
+    // Clear query after exit animation completes so results don't jump mid-fade
+    LaunchedEffect(isSearchOpen) {
+        if (!isSearchOpen && searchQuery.isNotEmpty()) {
+            delay(240)
+            searchQuery = ""
+        }
+    }
+
+    val smoothEaseOut = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
+    val backdropScale by animateFloatAsState(
+        targetValue = if (isSearchOpen) 0.96f else 1f,
+        animationSpec = tween(durationMillis = 280, easing = smoothEaseOut),
+        label = "backdrop_scale",
+    )
+    val backdropAlpha by animateFloatAsState(
+        targetValue = if (isSearchOpen) 0.3f else 1f,
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "backdrop_alpha",
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(OledBlack),
+    ) {
         Scaffold(
             containerColor = OledBlack,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = backdropScale
+                    scaleY = backdropScale
+                    alpha = backdropAlpha
+                },
             bottomBar = {
                 MinimalBottomBar(
                     selectedTab = selectedTab,
-                    showGuideBadge = hasMissingPermission,
+                    showGuideBadge = hasMissingRequiredPermission,
                     onSelectTab = { selectedTab = it },
                 )
             },
@@ -274,6 +301,43 @@ private fun MainRootScreen(
                     )
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = isSearchOpen,
+            enter = fadeIn(
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+            ) + slideInVertically(
+                animationSpec = tween(durationMillis = 300, easing = smoothEaseOut),
+                initialOffsetY = { it / 14 },
+            ) + scaleIn(
+                animationSpec = tween(durationMillis = 280, easing = smoothEaseOut),
+                initialScale = 0.97f,
+            ),
+            exit = fadeOut(
+                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+            ) + slideOutVertically(
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                targetOffsetY = { it / 16 },
+            ) + scaleOut(
+                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                targetScale = 0.98f,
+            ),
+        ) {
+            FullScreenAppSearch(
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                apps = searchResults,
+                monitoredPackages = settings.monitoredPackages,
+                cooldowns = cooldowns,
+                isLoadingApps = isLoadingApps,
+                onToggleApp = { packageName, enabled ->
+                    coroutineScope.launch {
+                        settingsRepository.setPackageEnabled(packageName, enabled)
+                    }
+                },
+                onClose = { isSearchOpen = false },
+            )
         }
     }
 
@@ -337,10 +401,17 @@ private fun FullScreenAppSearch(
     onToggleApp: (String, Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
-    BackHandler(onBack = onClose)
+    val focusManager = LocalFocusManager.current
+    val closeSearch: () -> Unit = {
+        focusManager.clearFocus()
+        onClose()
+    }
+
+    BackHandler(onBack = closeSearch)
 
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
+        delay(170)
         focusRequester.requestFocus()
     }
 
@@ -361,7 +432,7 @@ private fun FullScreenAppSearch(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onClose) {
+            IconButton(onClick = closeSearch) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = stringResource(R.string.main_back_cd),
@@ -752,6 +823,7 @@ private fun GuideTabContent(
                         title = stringResource(R.string.perm_overlay_title),
                         subtitle = stringResource(R.string.perm_overlay_desc),
                         isGranted = isOverlayEnabled,
+                        isOptional = true,
                         onClick = onOpenOverlaySettings,
                     )
                 }
@@ -825,12 +897,22 @@ private fun PermissionRow(
     subtitle: String,
     isGranted: Boolean,
     onClick: () -> Unit,
+    isOptional: Boolean = false,
 ) {
-    val dotColor = if (isGranted) StatusActive else StatusInactive
-    val statusText = if (isGranted) {
-        stringResource(R.string.perm_status_active)
-    } else {
-        stringResource(R.string.perm_status_required)
+    val dotColor = when {
+        isGranted -> StatusActive
+        isOptional -> InkMuted
+        else -> StatusInactive
+    }
+    val statusText = when {
+        isGranted -> stringResource(R.string.perm_status_active)
+        isOptional -> stringResource(R.string.perm_status_optional)
+        else -> stringResource(R.string.perm_status_required)
+    }
+    val statusTextColor = when {
+        isGranted -> InkSecondary
+        isOptional -> InkMuted
+        else -> StatusInactive
     }
 
     Row(
@@ -869,7 +951,7 @@ private fun PermissionRow(
             Text(
                 text = statusText,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (isGranted) InkSecondary else StatusInactive,
+                color = statusTextColor,
             )
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,

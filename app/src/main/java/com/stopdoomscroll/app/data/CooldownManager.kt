@@ -6,7 +6,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * In-memory per-package cooldown registry shared between [com.stopdoomscroll.app.service.AppMonitorAccessibilityService],
+ * In-memory per-package cooldown and foreground-session registry shared between
+ * [com.stopdoomscroll.app.service.AppMonitorAccessibilityService],
  * [com.stopdoomscroll.app.ui.PauseOverlayActivity], and [com.stopdoomscroll.app.MainActivity].
  */
 object CooldownManager {
@@ -21,6 +22,9 @@ object CooldownManager {
     @Volatile
     private var activeOverlayPackage: String? = null
 
+    @Volatile
+    private var lastForegroundPackage: String? = null
+
     private val _cooldownsFlow = MutableStateFlow<Map<String, Long>>(emptyMap())
     val cooldownsFlow: StateFlow<Map<String, Long>> = _cooldownsFlow.asStateFlow()
 
@@ -28,6 +32,28 @@ object CooldownManager {
      * Snapshot of packageName -> cooldownUntilEpochMs.
      */
     fun getCooldownMap(): Map<String, Long> = cooldownUntilByPackage.toMap()
+
+    /**
+     * Records a real foreground app transition.
+     *
+     * Returns true ONLY when entering [packageName] from a different app (or fresh session),
+     * and false for repeated in-app window changes (such as switching accounts or opening
+     * modals/sheets while remaining inside the same app).
+     */
+    fun recordForegroundApp(packageName: String): Boolean = synchronized(overlayLock) {
+        if (lastForegroundPackage == packageName) {
+            return false
+        }
+        lastForegroundPackage = packageName
+        true
+    }
+
+    /**
+     * Resets the tracked foreground session (e.g. when the screen turns off).
+     */
+    fun clearForegroundSession() = synchronized(overlayLock) {
+        lastForegroundPackage = null
+    }
 
     /**
      * Returns true when [nowMs] is strictly past the package's cooldown expiration.
@@ -66,8 +92,9 @@ object CooldownManager {
         publishSnapshot()
     }
 
-    fun clearAllCooldowns() {
+    fun clearAllCooldowns() = synchronized(overlayLock) {
         cooldownUntilByPackage.clear()
+        lastForegroundPackage = null
         publishSnapshot()
     }
 
@@ -103,7 +130,9 @@ object CooldownManager {
             activeOverlayPackage = null
         }
         if (packageName != null && dismissedToHome) {
-            // Brief grace period while Android animates back to the Home launcher.
+            // Reset foreground session so re-opening the app immediately triggers a pause again,
+            // with a short grace period while Android animates back to the Home launcher.
+            lastForegroundPackage = null
             lastOverlayEventMs[packageName] = nowMs - (LAUNCH_DEBOUNCE_MS - CLOSE_TO_HOME_SUPPRESSION_MS)
         }
     }
@@ -112,6 +141,7 @@ object CooldownManager {
         cooldownUntilByPackage.clear()
         lastOverlayEventMs.clear()
         activeOverlayPackage = null
+        lastForegroundPackage = null
         publishSnapshot()
     }
 

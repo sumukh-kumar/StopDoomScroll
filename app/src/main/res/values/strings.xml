@@ -20,7 +20,7 @@
     <string name="guide_accessibility_title">Accessibility service</string>
     <string name="guide_accessibility_desc">Only checks which app package just opened. Screen contents, messages, and keystrokes are never read or stored.</string>
     <string name="guide_overlay_title">Display over apps</string>
-    <string name="guide_overlay_desc">Required by Android so the full-screen breathing pause can appear immediately over the app you opened.</string>
+    <string name="guide_overlay_desc">Optional on most Android phones where Accessibility alone is enough. Enable this if your phone blocks the pause screen from popping up in the background.</string>
     <string name="guide_privacy_title">100% on-device</string>
     <string name="guide_privacy_desc">No internet permission, no accounts, and no telemetry. Active cooldowns live only in memory and reset when you clear them or reboot.</string>
 
@@ -28,9 +28,10 @@
     <string name="perm_accessibility_title">Accessibility Service</string>
     <string name="perm_accessibility_desc">Detects when selected apps open</string>
     <string name="perm_overlay_title">Display Over Apps</string>
-    <string name="perm_overlay_desc">Shows the pause screen on top</string>
+    <string name="perm_overlay_desc">Optional · extra reliability on some phones</string>
     <string name="perm_status_active">On</string>
     <string name="perm_status_required">Off</string>
+    <string name="perm_status_optional">Optional</string>
 
     <string name="main_timing_header">TIMING</string>
     <string name="setting_pause_duration">Breath duration</string>
